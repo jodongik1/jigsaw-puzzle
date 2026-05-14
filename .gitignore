@@ -29,3 +29,6 @@ npm-debug.log*
 # Test coverage
 coverage/
 .nyc_output/
+
+# TS build info
+*.tsbuildinfo
