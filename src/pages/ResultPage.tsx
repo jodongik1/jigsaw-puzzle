@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGameContext } from '../contexts/GameContext';
 import { useRecords } from '../hooks/useRecords';
 import { StarRating } from '../components/result/StarRating';
 import { ScoreCard } from '../components/result/ScoreCard';
 import { ActionButtons } from '../components/result/ActionButtons';
+import { submitGame } from '../api/games';
+import type { ApiTodayRank } from '../../shared/api-types';
 
 function makeRecordId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -16,6 +18,8 @@ export function ResultPage() {
   const { result, setPieceCount, setResult, image } = useGameContext();
   const { addRecord } = useRecords();
   const savedRef = useRef(false);
+  const [serverRank, setServerRank] = useState<ApiTodayRank | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!result) {
@@ -24,6 +28,7 @@ export function ResultPage() {
     }
     if (!savedRef.current) {
       savedRef.current = true;
+      // 1) localStorage 저장 (오프라인 친화)
       addRecord({
         id: makeRecordId(),
         dateIso: new Date(result.endedAtMs).toISOString(),
@@ -32,13 +37,19 @@ export function ResultPage() {
         stars: result.stars,
         score: result.score,
       });
+      // 2) 서버 제출 (best-effort)
+      submitGame({ pieceCount: result.pieceCount, elapsedMs: result.elapsedMs })
+        .then((resp) => setServerRank(resp.todayRank))
+        .catch((err) => {
+          console.warn('서버 제출 실패:', err);
+          setServerError('서버에 결과를 보내지 못했어요 (네트워크 또는 서버 문제).');
+        });
     }
   }, [result, addRecord, navigate]);
 
   if (!result) return null;
 
   function handleRetry() {
-    // 같은 이미지/피스수로 새 게임 시작 — pieceCount 유지하고 result 비우면 PlayPage가 새로 init
     setResult(null);
     if (image) navigate('/play');
     else navigate('/');
@@ -54,6 +65,18 @@ export function ResultPage() {
       <h1 className="result-title">완료!</h1>
       <StarRating stars={result.stars} size={56} />
       <ScoreCard result={result} />
+      {serverRank && (
+        <div className="server-rank">
+          <span className="server-rank-label">오늘 {result.pieceCount}피스 랭킹</span>
+          <span className="server-rank-value">
+            <strong>{serverRank.rank}</strong>위 / {serverRank.total}명
+          </span>
+          <button className="link-btn" onClick={() => navigate(`/rankings?pieceCount=${result.pieceCount}`)} type="button">
+            전체 랭킹 보기 →
+          </button>
+        </div>
+      )}
+      {serverError && <p className="error-msg">{serverError}</p>}
       <ActionButtons onRetry={handleRetry} onNew={handleNew} />
     </div>
   );

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ImageUploader } from '../components/upload/ImageUploader';
 import { RecordsList } from '../components/records/RecordsList';
+import { UserBadge } from '../components/auth/UserBadge';
 import { useGameContext } from '../contexts/GameContext';
 import { useRecords } from '../hooks/useRecords';
 
@@ -17,10 +18,16 @@ export function HomePage() {
 
   return (
     <div className="page home-page">
-      <header className="home-header">
-        <h1>🧩 직소 퍼즐</h1>
-        <p className="lead">이미지를 올리고 피스를 맞춰보세요</p>
+      <header className="top-bar">
+        <h1 className="brand">🧩 직소 퍼즐</h1>
+        <div className="top-bar-actions">
+          <button className="btn btn-ghost" onClick={() => navigate('/rankings')} type="button">
+            오늘의 랭킹
+          </button>
+          <UserBadge />
+        </div>
       </header>
+      <p className="lead">이미지를 올리고 피스를 맞춰보세요</p>
       <section className="upload-section">
         <ImageUploader onUploaded={handleUploaded} />
       </section>
@@ -28,9 +35,7 @@ export function HomePage() {
         <RecordsList records={records} onClear={clear} />
       </section>
       <footer className="home-footer">
-        <p>
-          기록은 브라우저(localStorage)에 저장됩니다. 다른 기기에서는 보이지 않습니다.
-        </p>
+        <p>로컬 기록은 브라우저에 저장. 일일 랭킹은 서버에 저장됩니다.</p>
       </footer>
     </div>
   );

@@ -4,6 +4,7 @@ import { HomePage } from './pages/HomePage';
 import { ConfigPage } from './pages/ConfigPage';
 import { PlayPage } from './pages/PlayPage';
 import { ResultPage } from './pages/ResultPage';
+import { RankingsPage } from './pages/RankingsPage';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 function MobileBlocker() {
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/config" element={<ConfigPage />} />
         <Route path="/play" element={<PlayPage />} />
         <Route path="/result" element={<ResultPage />} />
+        <Route path="/rankings" element={<RankingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ErrorBoundary>
