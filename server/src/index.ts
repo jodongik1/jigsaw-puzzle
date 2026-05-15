@@ -2,10 +2,19 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { env } from './env.js';
 import { db } from './db/client.js';
-import { scheduleCleanup } from './lib/cleanup.js';
+import { promoteConfiguredAdmins, scheduleCleanup } from './lib/cleanup.js';
 
 const app = createApp();
 const cleanup = scheduleCleanup(db);
+
+// 부트 시 ADMIN_EMAILS 환경변수에 매칭되는 사용자를 즉시 어드민으로 승격
+promoteConfiguredAdmins(db)
+  .then(({ promoted }) => {
+    if (promoted > 0) {
+      console.log(`👑 ${promoted}명의 사용자가 어드민으로 승격되었습니다`);
+    }
+  })
+  .catch((err) => console.error('admin 승격 실패:', err));
 
 const server = serve(
   {

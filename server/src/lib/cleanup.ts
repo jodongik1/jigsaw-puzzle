@@ -1,6 +1,7 @@
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { schema } from '../db/client.js';
+import { adminEmails } from '../env.js';
 
 const STALE_DAYS = 30;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6시간
@@ -16,6 +17,27 @@ export async function cleanupStaleAnonymousUsers(db: Database): Promise<{ delete
     .where(and(eq(schema.users.isAnonymous, true), lt(schema.users.lastSeenAt, cutoff)))
     .returning({ id: schema.users.id });
   return { deleted: result.length };
+}
+
+/**
+ * ADMIN_EMAILS 환경변수에 매칭되는 (이메일 소문자 일치) 회원 사용자를 모두 어드민으로 승격.
+ * 부트 시 1회 실행 — 재로그인 없이도 admin 권한 부여.
+ */
+export async function promoteConfiguredAdmins(db: Database): Promise<{ promoted: number }> {
+  if (adminEmails.size === 0) return { promoted: 0 };
+  const list = Array.from(adminEmails);
+  const rows = await db
+    .update(schema.users)
+    .set({ isAdmin: true })
+    .where(
+      and(
+        eq(schema.users.isAnonymous, false),
+        eq(schema.users.isAdmin, false),
+        inArray(sql`lower(${schema.users.email})`, list),
+      ),
+    )
+    .returning({ id: schema.users.id, email: schema.users.email });
+  return { promoted: rows.length };
 }
 
 /**
