@@ -66,13 +66,14 @@ async function anonymousSession(deviceId: string): Promise<string> {
   return extractCookie(res)!;
 }
 
+const PICKER_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+
 /**
  * 글로벌 fetch를 mock해서 Google API 호출을 가로챔.
  */
 function mockGoogleApi(opts: {
   tokenValid?: boolean;
   tokenScopes?: string;
-  photos: Record<string, { mimeType: string; baseUrl: string; filename?: string }>;
   downloads: Record<string, Buffer>; // baseUrl prefix → png bytes
 }) {
   const originalFetch = globalThis.fetch;
@@ -82,54 +83,47 @@ function mockGoogleApi(opts: {
       if (opts.tokenValid === false) {
         return new Response('invalid', { status: 400 });
       }
-      const scope = opts.tokenScopes ?? 'https://www.googleapis.com/auth/photoslibrary.readonly';
+      const scope = opts.tokenScopes ?? PICKER_SCOPE;
       return new Response(JSON.stringify({ scope, expires_in: 3600 }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    if (u.startsWith('https://photoslibrary.googleapis.com/v1/mediaItems/')) {
-      const id = u.split('/').pop()!;
-      const photo = opts.photos[id];
-      if (!photo) return new Response('not found', { status: 404 });
-      return new Response(
-        JSON.stringify({
-          id,
-          baseUrl: photo.baseUrl,
-          filename: photo.filename ?? `photo-${id}.png`,
-          mimeType: photo.mimeType,
-          mediaMetadata: { width: '600', height: '600' },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }
-    // baseUrl 다운로드 — baseUrl=d 또는 =w...-h... 형태
+    // Picker API의 baseUrl 다운로드 — Authorization 헤더 필수
     for (const [prefix, bytes] of Object.entries(opts.downloads)) {
-      if (u.startsWith(prefix)) {
+      if (u.startsWith(prefix) || u.startsWith(`${prefix}=`)) {
+        const authHeader = (init?.headers as Record<string, string> | undefined)?.['Authorization'];
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return new Response('missing auth', { status: 401 });
+        }
         return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
       }
     }
-    // fall through: 원본 fetch (테스트 외 호출)
     return originalFetch(url, init);
   });
 }
 
-describe('Google Photos import', () => {
+describe('Google Photos Picker import', () => {
   it('정상 import → puzzle_images 생성', async () => {
     const cookie = await anonymousSession('gp-1');
     const png = makeTestPng(600, 600);
-    mockGoogleApi({
-      photos: {
-        'media-1': { mimeType: 'image/png', baseUrl: 'https://lh3.googleusercontent.com/foo', filename: 'photo1.png' },
-      },
-      downloads: { 'https://lh3.googleusercontent.com/foo': png },
-    });
+    const baseUrl = 'https://lh3.googleusercontent.com/picker-1';
+    mockGoogleApi({ downloads: { [baseUrl]: png } });
+
     const res = await fetchApp('/api/v1/images/import-google-photos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
-        accessToken: 'fake-token-1',
-        items: [{ mediaItemId: 'media-1' }],
+        accessToken: 'picker-access-token-fake',
+        items: [
+          {
+            baseUrl,
+            mimeType: 'image/png',
+            filename: 'photo1.png',
+            width: 600,
+            height: 600,
+          },
+        ],
       }),
     });
     expect(res.status).toBe(200);
@@ -144,66 +138,95 @@ describe('Google Photos import', () => {
 
   it('만료/잘못된 토큰 → 401', async () => {
     const cookie = await anonymousSession('gp-2');
-    mockGoogleApi({ tokenValid: false, photos: {}, downloads: {} });
+    mockGoogleApi({ tokenValid: false, downloads: {} });
     const res = await fetchApp('/api/v1/images/import-google-photos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ accessToken: 'expired-token-here', items: [{ mediaItemId: 'x' }] }),
+      body: JSON.stringify({
+        accessToken: 'expired-token-here',
+        items: [
+          {
+            baseUrl: 'https://lh3.googleusercontent.com/x',
+            mimeType: 'image/png',
+          },
+        ],
+      }),
     });
     expect(res.status).toBe(401);
   });
 
-  it('스코프 부족 → 403', async () => {
+  it('Picker 스코프 없는 토큰 → 403', async () => {
     const cookie = await anonymousSession('gp-3');
     mockGoogleApi({
-      tokenScopes: 'openid email',
-      photos: {},
+      tokenScopes: 'openid email profile',
       downloads: {},
-    });
-    const res = await fetchApp('/api/v1/images/import-google-photos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ accessToken: 'wrong-scope-token', items: [{ mediaItemId: 'x' }] }),
-    });
-    expect(res.status).toBe(403);
-  });
-
-  it('이미지가 아닌 mediaItem → failed에 기록', async () => {
-    const cookie = await anonymousSession('gp-4');
-    mockGoogleApi({
-      photos: {
-        'vid-1': { mimeType: 'video/mp4', baseUrl: 'https://lh3.googleusercontent.com/vid' },
-      },
-      downloads: {},
-    });
-    const res = await fetchApp('/api/v1/images/import-google-photos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ accessToken: 'tok-fake-test-token', items: [{ mediaItemId: 'vid-1' }] }),
-    });
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { imported: unknown[]; failed: Array<{ error: string }> };
-    expect(body.imported).toHaveLength(0);
-    expect(body.failed).toHaveLength(1);
-    expect(body.failed[0]!.error).toContain('이미지가 아닙니다');
-  });
-
-  it('여러 개 중 일부 실패 — 부분 성공', async () => {
-    const cookie = await anonymousSession('gp-5');
-    const png = makeTestPng(600, 600);
-    mockGoogleApi({
-      photos: {
-        'ok-1': { mimeType: 'image/png', baseUrl: 'https://lh3/ok1' },
-        'bad-1': { mimeType: 'image/gif', baseUrl: 'https://lh3/bad1' },
-      },
-      downloads: { 'https://lh3/ok1': png },
     });
     const res = await fetchApp('/api/v1/images/import-google-photos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
-        accessToken: 'tok-fake-test-token',
-        items: [{ mediaItemId: 'ok-1' }, { mediaItemId: 'bad-1' }],
+        accessToken: 'wrong-scope-token',
+        items: [
+          { baseUrl: 'https://lh3.googleusercontent.com/x', mimeType: 'image/png' },
+        ],
+      }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('Google CDN이 아닌 baseUrl → failed', async () => {
+    const cookie = await anonymousSession('gp-4');
+    mockGoogleApi({ downloads: {} });
+    const res = await fetchApp('/api/v1/images/import-google-photos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        accessToken: 'picker-token-fake-test',
+        items: [
+          { baseUrl: 'https://evil.example.com/photo', mimeType: 'image/png' },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { imported: unknown[]; failed: Array<{ error: string }> };
+    expect(body.imported).toHaveLength(0);
+    expect(body.failed).toHaveLength(1);
+    expect(body.failed[0]!.error).toContain('Google Photos CDN');
+  });
+
+  it('지원 안 하는 mimeType → failed', async () => {
+    const cookie = await anonymousSession('gp-5');
+    mockGoogleApi({ downloads: {} });
+    const res = await fetchApp('/api/v1/images/import-google-photos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        accessToken: 'picker-token-fake-test',
+        items: [
+          { baseUrl: 'https://lh3.googleusercontent.com/x', mimeType: 'image/gif' },
+        ],
+      }),
+    });
+    const body = (await res.json()) as { failed: Array<{ error: string }> };
+    expect(body.failed).toHaveLength(1);
+    expect(body.failed[0]!.error).toContain('지원하지 않는');
+  });
+
+  it('여러 개 중 일부 실패 — 부분 성공', async () => {
+    const cookie = await anonymousSession('gp-6');
+    const png = makeTestPng(600, 600);
+    const goodUrl = 'https://lh3.googleusercontent.com/good';
+    mockGoogleApi({ downloads: { [goodUrl]: png } });
+
+    const res = await fetchApp('/api/v1/images/import-google-photos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        accessToken: 'picker-token-fake-test',
+        items: [
+          { baseUrl: goodUrl, mimeType: 'image/png', width: 600, height: 600 },
+          { baseUrl: 'https://lh3.googleusercontent.com/bad', mimeType: 'image/gif' },
+        ],
       }),
     });
     const body = (await res.json()) as { imported: unknown[]; failed: unknown[] };

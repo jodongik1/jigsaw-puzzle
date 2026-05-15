@@ -2,7 +2,11 @@ import type { ApiPuzzleImage } from '../../shared/api-types';
 import { apiFetch } from './client';
 
 export interface ImportItem {
-  mediaItemId: string;
+  baseUrl: string;
+  mimeType: string;
+  filename?: string;
+  width?: number;
+  height?: number;
   categoryId?: string | null;
   hashtags?: string;
   isOfficial?: boolean;
@@ -10,7 +14,7 @@ export interface ImportItem {
 
 export interface ImportResponse {
   imported: ApiPuzzleImage[];
-  failed: Array<{ mediaItemId: string; error: string }>;
+  failed: Array<{ baseUrl: string; error: string }>;
 }
 
 export function importGooglePhotos(

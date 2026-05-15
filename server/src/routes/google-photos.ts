@@ -4,11 +4,10 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { HttpError, requireUser } from '../middleware/auth.js';
 import {
-  downloadMediaBytes,
-  getMediaItem,
+  downloadPickedMediaBytes,
   GooglePhotosError,
+  isAllowedBaseUrl,
   verifyAccessToken,
-  type GoogleMediaItem,
 } from '../lib/google-photos.js';
 import {
   imageDimensionsFromBytes,
@@ -21,7 +20,11 @@ import type { ApiPuzzleImage, ApiCategory } from '../../../shared/api-types.js';
 const router = new Hono();
 
 const itemSchema = z.object({
-  mediaItemId: z.string().min(1).max(256),
+  baseUrl: z.string().url(),
+  mimeType: z.string().min(1),
+  filename: z.string().max(200).optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
   categoryId: z.string().uuid().nullable().optional(),
   hashtags: z.string().max(500).optional(),
   isOfficial: z.boolean().optional(),
@@ -33,7 +36,7 @@ const importSchema = z.object({
 });
 
 interface ImportFailure {
-  mediaItemId: string;
+  baseUrl: string;
   error: string;
 }
 
@@ -47,13 +50,15 @@ function normalizeHashtags(raw: string | null | undefined): string[] {
     .slice(0, 20);
 }
 
-async function attemptDownload(item: GoogleMediaItem): Promise<Buffer> {
+async function attemptDownload(accessToken: string, baseUrl: string): Promise<Buffer> {
   try {
-    return await downloadMediaBytes(item.baseUrl, { maxBytes: env.MAX_UPLOAD_BYTES });
+    return await downloadPickedMediaBytes(accessToken, baseUrl, {
+      maxBytes: env.MAX_UPLOAD_BYTES,
+    });
   } catch (err) {
     if (err instanceof GooglePhotosError && err.status === 413) {
       // 폴백: 2000px로 리사이즈 요청
-      return await downloadMediaBytes(item.baseUrl, {
+      return await downloadPickedMediaBytes(accessToken, baseUrl, {
         maxBytes: env.MAX_UPLOAD_BYTES,
         resizeTo: 2000,
       });
@@ -68,7 +73,7 @@ router.post('/', async (c) => {
   if (!parsed.success) throw new HttpError(400, 'invalid body', parsed.error.flatten());
   const { accessToken, items } = parsed.data;
 
-  // 1. 토큰 검증
+  // 1. 토큰의 picker 스코프 검증
   try {
     await verifyAccessToken(accessToken);
   } catch (err) {
@@ -83,30 +88,30 @@ router.post('/', async (c) => {
 
   for (const item of items) {
     try {
-      const media = await getMediaItem(accessToken, item.mediaItemId);
-      if (!media.mimeType || !media.mimeType.startsWith('image/')) {
-        failed.push({ mediaItemId: item.mediaItemId, error: '이미지가 아닙니다' });
+      if (!isAllowedBaseUrl(item.baseUrl)) {
+        failed.push({ baseUrl: item.baseUrl, error: 'baseUrl이 Google Photos CDN이 아닙니다' });
         continue;
       }
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(media.mimeType)) {
-        failed.push({ mediaItemId: item.mediaItemId, error: '지원하지 않는 포맷' });
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(item.mimeType)) {
+        failed.push({ baseUrl: item.baseUrl, error: '지원하지 않는 포맷입니다' });
         continue;
       }
-      const buf = await attemptDownload(media);
+
+      const buf = await attemptDownload(accessToken, item.baseUrl);
       let stored;
       try {
-        stored = await storeImage(buf, media.mimeType);
+        stored = await storeImage(buf, item.mimeType);
       } catch (err) {
         if (err instanceof StorageValidationError) {
-          failed.push({ mediaItemId: item.mediaItemId, error: err.message });
+          failed.push({ baseUrl: item.baseUrl, error: err.message });
           continue;
         }
         throw err;
       }
-      const dims = imageDimensionsFromBytes(buf);
+      const dims = imageDimensionsFromBytes(buf) ?? (item.width && item.height ? { width: item.width, height: item.height } : null);
       if (!dims || dims.width < 600 || dims.height < 600) {
         failed.push({
-          mediaItemId: item.mediaItemId,
+          baseUrl: item.baseUrl,
           error: '이미지가 너무 작거나 크기 정보가 없습니다',
         });
         continue;
@@ -124,10 +129,10 @@ router.post('/', async (c) => {
       }
 
       const isOfficial = item.isOfficial === true && user.isAdmin;
-      const isShared = isOfficial; // 공식은 자동 공유, 그 외 기본 비공개
+      const isShared = isOfficial;
 
       const hashtags = normalizeHashtags(item.hashtags);
-      const originalName = (media.filename ?? `google_photos_${item.mediaItemId}`).slice(0, 200);
+      const originalName = (item.filename ?? 'google_photo.jpg').slice(0, 200);
 
       const inserted = await db
         .insert(schema.puzzleImages)
@@ -185,9 +190,9 @@ router.post('/', async (c) => {
         url: `/api/v1/images/${row.id}/file`,
       });
     } catch (err) {
-      console.error(`Google Photos import failed for ${item.mediaItemId}:`, err);
+      console.error(`Google Photos import failed for ${item.baseUrl}:`, err);
       failed.push({
-        mediaItemId: item.mediaItemId,
+        baseUrl: item.baseUrl,
         error: err instanceof Error ? err.message : '알 수 없는 오류',
       });
     }
