@@ -787,3 +787,142 @@ p {
   color: var(--text-faint);
   padding: 24px;
 }
+
+/* ---- Resume section ---- */
+.resume-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(135deg, rgba(107, 140, 255, 0.12), rgba(74, 222, 128, 0.06));
+  border: 1px solid rgba(107, 140, 255, 0.3);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.resume-icon {
+  font-size: 24px;
+}
+.resume-body {
+  flex: 1;
+}
+.resume-body h3 {
+  font-size: 14px;
+  margin: 0 0 2px 0;
+}
+.resume-body p {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.resume-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---- HUD penalty pill + hint button ---- */
+.penalty-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.score-meta .meta-row.penalty {
+  color: #fca5a5;
+}
+.score-meta .meta-row.penalty span:first-child {
+  color: #fca5a5;
+}
+
+/* ---- Wrong drop flash ---- */
+@keyframes wrong-flash-keyframes {
+  0% { background-color: rgba(239, 68, 68, 0.0); }
+  20% { background-color: rgba(239, 68, 68, 0.25); }
+  100% { background-color: rgba(239, 68, 68, 0); }
+}
+.wrong-flash .stage-wrapper {
+  animation: wrong-flash-keyframes 600ms ease-out;
+}
+
+/* ---- Mobile responsive (≤ 900px) ---- */
+@media (max-width: 900px) {
+  .page {
+    padding: 12px 12px;
+  }
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .top-bar-actions {
+    gap: 6px;
+  }
+  .user-badge {
+    padding: 4px 8px 4px 4px;
+  }
+  .user-avatar,
+  .user-avatar-placeholder {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .user-name {
+    max-width: 80px;
+    font-size: 12px;
+  }
+  .upload-section,
+  .records-section {
+    padding: 16px;
+  }
+  .preset-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .preview-img {
+    max-height: 220px;
+  }
+  /* Play page: 보드 좁히고 트레이 인상은 컨테이너 스타일 그대로 두되 캔버스가 자체 확대 */
+  .play-page {
+    padding: 8px;
+  }
+  .hud-panel {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .hud-left,
+  .hud-right {
+    justify-content: center;
+  }
+  .hud-center {
+    order: 3;
+  }
+  .stage-wrapper {
+    padding: 4px;
+  }
+  /* Stage는 width=1280 고정 — 모바일에선 가로 스크롤 허용 */
+  .puzzle-stage {
+    transform-origin: top left;
+  }
+  .hud-hint {
+    font-size: 10px;
+  }
+  /* Rankings */
+  .rank-row {
+    grid-template-columns: 40px 1fr 80px 80px;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .rank-row .rank-time {
+    display: none;
+  }
+}
+
+/* 모바일 - 매우 작은 화면 (≤ 600px): Stage CSS 스케일링으로 화면에 맞춤 */
+@media (max-width: 600px) {
+  .stage-wrapper {
+    overflow: auto;
+  }
+}

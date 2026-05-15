@@ -6,6 +6,7 @@ interface Props {
 }
 
 export function ScoreCard({ result }: Props) {
+  const showPenalty = result.penaltyMs > 0;
   return (
     <div className="score-card">
       <div className="score-big">{formatScore(result.score)}</div>
@@ -22,9 +23,19 @@ export function ScoreCard({ result }: Props) {
           <span>종료</span>
           <span>{formatTimestamp(new Date(result.endedAtMs))}</span>
         </div>
-        <div className="meta-row total">
-          <span>총 시간</span>
+        <div className="meta-row">
+          <span>실제 시간</span>
           <span>{formatElapsed(result.elapsedMs)}</span>
+        </div>
+        {showPenalty && (
+          <div className="meta-row penalty">
+            <span>펜널티{result.hintUsed ? ' (힌트+실수)' : ' (실수)'}</span>
+            <span>+{formatElapsed(result.penaltyMs)}</span>
+          </div>
+        )}
+        <div className="meta-row total">
+          <span>점수 산정 시간</span>
+          <span>{formatElapsed(result.scoredMs)}</span>
         </div>
       </div>
     </div>

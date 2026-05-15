@@ -101,6 +101,7 @@ export function initPuzzle(args: InitPuzzleArgs): Puzzle {
         y,
         rotation,
         isLocked: false,
+        clusterId: id,
       });
       id++;
     }

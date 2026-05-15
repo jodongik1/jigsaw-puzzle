@@ -31,6 +31,7 @@ function makePiece(overrides: Partial<Piece> = {}): Piece {
     y: 0,
     rotation: 0,
     isLocked: false,
+    clusterId: 0,
     ...overrides,
   };
 }
@@ -65,9 +66,21 @@ describe('shouldSnap', () => {
     expect(shouldSnap(piece, puzzle)).toBe(false);
   });
 
-  it('회전이 0이 아니면 절대 스냅 안 함', () => {
+  it('회전이 90도면 스냅 안 함 (허용 오차 밖)', () => {
     const puzzle = makePuzzle();
     const piece = makePiece({ x: 500, y: 300, rotation: 90 });
+    expect(shouldSnap(piece, puzzle)).toBe(false);
+  });
+
+  it('회전이 ±10도 이내면 스냅 (자유 회전 자동 정렬)', () => {
+    const puzzle = makePuzzle();
+    const piece = makePiece({ x: 500, y: 300, rotation: 8 });
+    expect(shouldSnap(piece, puzzle)).toBe(true);
+  });
+
+  it('회전이 ±10도 밖이면 스냅 안 함', () => {
+    const puzzle = makePuzzle();
+    const piece = makePiece({ x: 500, y: 300, rotation: 15 });
     expect(shouldSnap(piece, puzzle)).toBe(false);
   });
 

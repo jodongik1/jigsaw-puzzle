@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { env } from './env.js';
 import { sessionMiddleware, HttpError } from './middleware/auth.js';
+import { csrfGuard } from './middleware/csrf.js';
 import authRoutes from './routes/auth.js';
 import meRoutes from './routes/me.js';
 import gameRoutes from './routes/games.js';
@@ -23,6 +24,7 @@ export function createApp(): Hono {
     }),
   );
   app.use('*', sessionMiddleware);
+  app.use('*', csrfGuard);
 
   app.get('/api/v1/health', (c) => c.json({ ok: true }));
 

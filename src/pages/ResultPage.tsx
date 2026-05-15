@@ -38,7 +38,7 @@ export function ResultPage() {
         score: result.score,
       });
       // 2) 서버 제출 (best-effort)
-      submitGame({ pieceCount: result.pieceCount, elapsedMs: result.elapsedMs })
+      submitGame({ pieceCount: result.pieceCount, elapsedMs: result.scoredMs })
         .then((resp) => setServerRank(resp.todayRank))
         .catch((err) => {
           console.warn('서버 제출 실패:', err);
