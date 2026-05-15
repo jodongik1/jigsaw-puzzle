@@ -6,7 +6,7 @@ import { signSession, signOAuthState, verifyOAuthState } from '../lib/jwt.js';
 import { setSessionCookie, clearSessionCookie } from '../lib/cookie.js';
 import { exchangeCodeForProfile, googleAuthUrl } from '../lib/google.js';
 import { generateAnonymousNickname } from '../lib/nickname.js';
-import { isGoogleOAuthConfigured, env } from '../env.js';
+import { isGoogleOAuthConfigured, env, isAdminEmail } from '../env.js';
 import { HttpError } from '../middleware/auth.js';
 import type { ApiAnonymousResponse, ApiUser } from '../../../shared/api-types.js';
 import type { UserRow } from '../db/schema.js';
@@ -23,6 +23,7 @@ function toApiUser(row: UserRow): ApiUser {
     displayName: row.displayName,
     avatarUrl: row.avatarUrl,
     isAnonymous: row.isAnonymous,
+    isAdmin: row.isAdmin,
   };
 }
 
@@ -34,7 +35,6 @@ router.post('/anonymous', async (c) => {
   }
   const { deviceId } = parsed.data;
 
-  // 이미 같은 deviceId의 익명 사용자가 있으면 재사용
   const existing = await db
     .select()
     .from(schema.users)
@@ -95,7 +95,8 @@ router.get('/google/callback', async (c) => {
     throw new HttpError(502, 'Google authentication failed');
   }
 
-  // 기존 사용자 찾기 (googleSub 기준)
+  const shouldBeAdmin = isAdminEmail(profile.email);
+
   const found = await db
     .select()
     .from(schema.users)
@@ -110,6 +111,7 @@ router.get('/google/callback', async (c) => {
         email: profile.email,
         displayName: profile.name,
         avatarUrl: profile.picture ?? null,
+        isAdmin: shouldBeAdmin || found[0].isAdmin,
         lastSeenAt: new Date(),
       })
       .where(eq(schema.users.id, found[0].id))
@@ -124,18 +126,27 @@ router.get('/google/callback', async (c) => {
         displayName: profile.name,
         avatarUrl: profile.picture ?? null,
         isAnonymous: false,
+        isAdmin: shouldBeAdmin,
       })
       .returning();
     user = inserted[0]!;
   }
 
-  // 현재 쿠키에 익명 세션이 있고 그게 다른 사용자라면 게임 기록 병합
+  // 익명 → 회원 병합: 게임 + 이미지 이관
   const anonUser = c.get('user');
   if (anonUser && anonUser.isAnonymous && anonUser.id !== user.id) {
     await db
       .update(schema.games)
       .set({ userId: user.id })
       .where(eq(schema.games.userId, anonUser.id));
+    await db
+      .update(schema.puzzleImages)
+      .set({ uploaderId: user.id })
+      .where(eq(schema.puzzleImages.uploaderId, anonUser.id));
+    await db
+      .update(schema.imageLikes)
+      .set({ userId: user.id })
+      .where(eq(schema.imageLikes.userId, anonUser.id));
     await db.delete(schema.users).where(eq(schema.users.id, anonUser.id));
   }
 

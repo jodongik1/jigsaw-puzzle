@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { and, eq, lt, or, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { requireUser, HttpError } from '../middleware/auth.js';
 import { computeScore, computeStars, isPlausibleGame } from '../lib/score.js';
@@ -19,6 +19,7 @@ const submitSchema = z.object({
     message: 'pieceCount must be one of 12/30/60/100',
   }),
   elapsedMs: z.number().int().positive().max(24 * 60 * 60 * 1000),
+  imageId: z.string().uuid().nullable().optional(),
 });
 
 router.post('/', async (c) => {
@@ -28,9 +29,24 @@ router.post('/', async (c) => {
   if (!parsed.success) {
     throw new HttpError(400, 'invalid request', parsed.error.flatten());
   }
-  const { pieceCount, elapsedMs } = parsed.data;
+  const { pieceCount, elapsedMs, imageId } = parsed.data;
   if (!isPlausibleGame(elapsedMs, pieceCount)) {
     throw new HttpError(400, 'implausible game submission');
+  }
+  // imageId가 있으면 해당 이미지가 존재하고 사용 가능한지 확인 (공유됐거나 본인 것)
+  if (imageId) {
+    const imgRows = await db
+      .select()
+      .from(schema.puzzleImages)
+      .where(eq(schema.puzzleImages.id, imageId))
+      .limit(1);
+    const img = imgRows[0];
+    if (!img || img.isDeleted) {
+      throw new HttpError(400, 'invalid imageId');
+    }
+    if (!img.isShared && img.uploaderId !== user.id) {
+      throw new HttpError(403, 'cannot use this image');
+    }
   }
   const stars = computeStars(elapsedMs, pieceCount);
   const score = computeScore(stars, pieceCount);
@@ -40,6 +56,7 @@ router.post('/', async (c) => {
     .insert(schema.games)
     .values({
       userId: user.id,
+      imageId: imageId ?? null,
       pieceCount,
       elapsedMs,
       stars,
@@ -102,6 +119,7 @@ router.post('/', async (c) => {
       score: game.score,
       rankingDate: game.rankingDate,
       playedAt: game.playedAt.toISOString(),
+      imageId: game.imageId,
     },
     todayRank: {
       rank: aheadCount + 1,
@@ -127,9 +145,5 @@ router.post('/', async (c) => {
 
   return c.json(response);
 });
-
-// 미사용 import 회피용 (eslint)
-void or;
-void lt;
 
 export default router;

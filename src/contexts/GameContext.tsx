@@ -10,6 +10,8 @@ export interface PreparedImage {
 interface GameContextValue {
   image: PreparedImage | null;
   setImage: (img: PreparedImage | null) => void;
+  imageId: string | null;
+  setImageId: (id: string | null) => void;
   pieceCount: number | null;
   setPieceCount: (n: number | null) => void;
   result: Result | null;
@@ -21,6 +23,7 @@ const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [image, setImage] = useState<PreparedImage | null>(null);
+  const [imageId, setImageId] = useState<string | null>(null);
   const [pieceCount, setPieceCount] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
@@ -28,17 +31,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => ({
       image,
       setImage,
+      imageId,
+      setImageId,
       pieceCount,
       setPieceCount,
       result,
       setResult,
       reset() {
         setImage(null);
+        setImageId(null);
         setPieceCount(null);
         setResult(null);
       },
     }),
-    [image, pieceCount, result],
+    [image, imageId, pieceCount, result],
   );
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

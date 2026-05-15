@@ -8,6 +8,8 @@ import authRoutes from './routes/auth.js';
 import meRoutes from './routes/me.js';
 import gameRoutes from './routes/games.js';
 import rankingRoutes from './routes/rankings.js';
+import imageRoutes from './routes/images.js';
+import adminRoutes from './routes/admin.js';
 import type { ApiError } from '../../shared/api-types.js';
 
 export function createApp(): Hono {
@@ -32,6 +34,8 @@ export function createApp(): Hono {
   app.route('/api/v1/me', meRoutes);
   app.route('/api/v1/games', gameRoutes);
   app.route('/api/v1/rankings', rankingRoutes);
+  app.route('/api/v1/images', imageRoutes);
+  app.route('/api/v1/admin', adminRoutes);
 
   app.notFound((c) => {
     const body: ApiError = { error: 'not found' };

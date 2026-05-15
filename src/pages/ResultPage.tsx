@@ -15,7 +15,7 @@ function makeRecordId(): string {
 
 export function ResultPage() {
   const navigate = useNavigate();
-  const { result, setPieceCount, setResult, image } = useGameContext();
+  const { result, setPieceCount, setResult, image, imageId } = useGameContext();
   const { addRecord } = useRecords();
   const savedRef = useRef(false);
   const [serverRank, setServerRank] = useState<ApiTodayRank | null>(null);
@@ -38,7 +38,7 @@ export function ResultPage() {
         score: result.score,
       });
       // 2) 서버 제출 (best-effort)
-      submitGame({ pieceCount: result.pieceCount, elapsedMs: result.scoredMs })
+      submitGame({ pieceCount: result.pieceCount, elapsedMs: result.scoredMs, imageId: imageId ?? null })
         .then((resp) => setServerRank(resp.todayRank))
         .catch((err) => {
           console.warn('서버 제출 실패:', err);

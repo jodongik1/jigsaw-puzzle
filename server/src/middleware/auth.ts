@@ -42,6 +42,15 @@ export function requireUser(c: Context): UserRow {
   return user;
 }
 
+/** 어드민만 진입 가능 */
+export function requireAdmin(c: Context): UserRow {
+  const user = requireUser(c);
+  if (!user.isAdmin) {
+    throw new HttpError(403, 'admin only');
+  }
+  return user;
+}
+
 export class HttpError extends Error {
   constructor(
     public readonly status: number,

@@ -7,6 +7,7 @@ import {
   smallint,
   boolean,
   index,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
@@ -16,10 +17,52 @@ export const users = pgTable('users', {
   displayName: text('display_name').notNull(),
   avatarUrl: text('avatar_url'),
   isAnonymous: boolean('is_anonymous').notNull().default(false),
+  isAdmin: boolean('is_admin').notNull().default(false),
   deviceId: text('device_id'),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp('last_seen_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
 });
+
+export const puzzleImages = pgTable(
+  'puzzle_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    uploaderId: uuid('uploader_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sha256: text('sha256').notNull(),
+    storagePath: text('storage_path').notNull(),
+    originalName: text('original_name'),
+    contentType: text('content_type').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    isShared: boolean('is_shared').notNull().default(false),
+    isDeleted: boolean('is_deleted').notNull().default(false),
+    createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    uploaderIdx: index('puzzle_images_uploader_idx').on(t.uploaderId, t.createdAt),
+    sharedIdx: index('puzzle_images_shared_idx').on(t.isShared, t.createdAt),
+  }),
+);
+
+export const imageLikes = pgTable(
+  'image_likes',
+  {
+    imageId: uuid('image_id')
+      .notNull()
+      .references(() => puzzleImages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.imageId, t.userId] }),
+    byUserIdx: index('image_likes_by_user_idx').on(t.userId),
+  }),
+);
 
 export const games = pgTable(
   'games',
@@ -28,6 +71,7 @@ export const games = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    imageId: uuid('image_id').references(() => puzzleImages.id, { onDelete: 'set null' }),
     pieceCount: integer('piece_count').notNull(),
     elapsedMs: integer('elapsed_ms').notNull(),
     stars: smallint('stars').notNull(),
@@ -38,6 +82,7 @@ export const games = pgTable(
   (t) => ({
     rankingIdx: index('games_ranking_idx').on(t.rankingDate, t.pieceCount, t.score),
     userIdx: index('games_user_idx').on(t.userId, t.playedAt),
+    imageIdx: index('games_image_idx').on(t.imageId),
   }),
 );
 
@@ -45,3 +90,6 @@ export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type GameRow = typeof games.$inferSelect;
 export type NewGameRow = typeof games.$inferInsert;
+export type PuzzleImageRow = typeof puzzleImages.$inferSelect;
+export type NewPuzzleImageRow = typeof puzzleImages.$inferInsert;
+export type ImageLikeRow = typeof imageLikes.$inferSelect;

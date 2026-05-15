@@ -4,6 +4,9 @@ import { ConfigPage } from './pages/ConfigPage';
 import { PlayPage } from './pages/PlayPage';
 import { ResultPage } from './pages/ResultPage';
 import { RankingsPage } from './pages/RankingsPage';
+import { LibraryPage } from './pages/LibraryPage';
+import { AdminPage } from './pages/AdminPage';
+import { MyRecordsPage } from './pages/MyRecordsPage';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 export default function App() {
@@ -15,6 +18,9 @@ export default function App() {
         <Route path="/play" element={<PlayPage />} />
         <Route path="/result" element={<ResultPage />} />
         <Route path="/rankings" element={<RankingsPage />} />
+        <Route path="/library" element={<LibraryPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/me/records" element={<MyRecordsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ErrorBoundary>

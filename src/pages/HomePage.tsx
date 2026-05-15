@@ -6,21 +6,24 @@ import { UserBadge } from '../components/auth/UserBadge';
 import { Button } from '../components/common/Button';
 import { useGameContext } from '../contexts/GameContext';
 import { useRecords } from '../hooks/useRecords';
+import { useAuth } from '../contexts/AuthContext';
 import { activeGameStore } from '../storage/activeGame';
 
 export function HomePage() {
-  const { setImage, reset } = useGameContext();
+  const { setImage, setImageId, reset } = useGameContext();
   const { records, clear } = useRecords();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [hasActive, setHasActive] = useState(false);
 
   useEffect(() => {
     setHasActive(activeGameStore.exists());
   }, []);
 
-  function handleUploaded(img: { dataUrl: string; width: number; height: number }) {
+  function handleUploaded(img: { dataUrl: string; width: number; height: number; imageId: string }) {
     reset();
-    setImage(img);
+    setImage({ dataUrl: img.dataUrl, width: img.width, height: img.height });
+    setImageId(img.imageId);
     navigate('/config');
   }
 
@@ -38,13 +41,24 @@ export function HomePage() {
       <header className="top-bar">
         <h1 className="brand">🧩 직소 퍼즐</h1>
         <div className="top-bar-actions">
+          <button className="btn btn-ghost" onClick={() => navigate('/library')} type="button">
+            라이브러리
+          </button>
           <button className="btn btn-ghost" onClick={() => navigate('/rankings')} type="button">
             오늘의 랭킹
           </button>
+          <button className="btn btn-ghost" onClick={() => navigate('/me/records')} type="button">
+            내 기록
+          </button>
+          {user?.isAdmin && (
+            <button className="btn btn-outline" onClick={() => navigate('/admin')} type="button">
+              어드민
+            </button>
+          )}
           <UserBadge />
         </div>
       </header>
-      <p className="lead">이미지를 올리고 피스를 맞춰보세요</p>
+      <p className="lead">이미지를 올리거나 라이브러리에서 골라 퍼즐을 풀어보세요</p>
 
       {hasActive && (
         <section className="resume-section">
@@ -71,7 +85,7 @@ export function HomePage() {
         <RecordsList records={records} onClear={clear} />
       </section>
       <footer className="home-footer">
-        <p>로컬 기록은 브라우저에 저장. 일일 랭킹은 서버에 저장됩니다.</p>
+        <p>로컬 기록은 브라우저에 저장. 일일 랭킹/이미지/베스트는 서버에 계정별로 저장됩니다.</p>
       </footer>
     </div>
   );

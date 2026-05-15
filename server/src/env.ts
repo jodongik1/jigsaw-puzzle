@@ -22,6 +22,9 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URL: z.string().url().optional(),
+  ADMIN_EMAILS: z.string().optional(),
+  UPLOAD_DIR: z.string().default('./uploads'),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -35,3 +38,15 @@ export const env = parsed.data;
 
 export const isGoogleOAuthConfigured =
   !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET && !!env.GOOGLE_REDIRECT_URL;
+
+export const adminEmails: ReadonlySet<string> = new Set(
+  (env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return adminEmails.has(email.toLowerCase());
+}

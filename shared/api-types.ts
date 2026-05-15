@@ -8,6 +8,7 @@ export interface ApiUser {
   displayName: string;
   avatarUrl: string | null;
   isAnonymous: boolean;
+  isAdmin: boolean;
 }
 
 export interface ApiGame {
@@ -18,6 +19,77 @@ export interface ApiGame {
   score: number;
   rankingDate: string; // YYYY-MM-DD (KST)
   playedAt: string; // ISO timestamp
+  imageId: string | null;
+}
+
+export interface ApiPuzzleImage {
+  id: string;
+  uploaderId: string;
+  uploaderName: string;
+  originalName: string | null;
+  contentType: string;
+  width: number;
+  height: number;
+  byteSize: number;
+  isShared: boolean;
+  isMine: boolean;
+  likeCount: number;
+  isLikedByMe: boolean;
+  createdAt: string;
+  /** 이미지 바이트 URL — 같은 origin 가정, 인증 쿠키 포함 시 동작 */
+  url: string;
+}
+
+export interface ApiImageListResponse {
+  total: number;
+  images: ApiPuzzleImage[];
+}
+
+export interface ApiImageLikeResponse {
+  liked: boolean;
+  likeCount: number;
+}
+
+export interface ApiMyRecordEntry {
+  image: ApiPuzzleImage | null;
+  pieceCount: number;
+  bestScore: number;
+  bestElapsedMs: number;
+  bestStars: Stars;
+  playedAt: string;
+  totalPlays: number;
+}
+
+export interface ApiMyRecordsResponse {
+  entries: ApiMyRecordEntry[];
+}
+
+export interface ApiAdminUserRow {
+  id: string;
+  displayName: string;
+  email: string | null;
+  isAnonymous: boolean;
+  isAdmin: boolean;
+  gameCount: number;
+  imageCount: number;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export interface ApiAdminUsersResponse {
+  total: number;
+  users: ApiAdminUserRow[];
+}
+
+export interface ApiAdminStats {
+  totalUsers: number;
+  anonymousUsers: number;
+  registeredUsers: number;
+  totalGames: number;
+  totalImages: number;
+  totalSharedImages: number;
+  activeUsersToday: number;
+  gamesToday: number;
 }
 
 export interface ApiMeResponse {
@@ -35,6 +107,7 @@ export interface ApiAnonymousResponse {
 export interface ApiSubmitGameRequest {
   pieceCount: number;
   elapsedMs: number;
+  imageId?: string | null;
 }
 
 export interface ApiTodayRank {
