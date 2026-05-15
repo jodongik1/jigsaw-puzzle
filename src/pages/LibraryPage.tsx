@@ -4,6 +4,7 @@ import type { ApiPuzzleImage } from '../../shared/api-types';
 import { ImageCard } from '../components/library/ImageCard';
 import { ImageUploader } from '../components/upload/ImageUploader';
 import { ImagePreviewModal } from '../components/library/ImagePreviewModal';
+import { GooglePhotosPicker } from '../components/library/GooglePhotosPicker';
 import { Button } from '../components/common/Button';
 import {
   deleteImage,
@@ -25,6 +26,7 @@ export function LibraryPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showUploader, setShowUploader] = useState(false);
+  const [showGooglePicker, setShowGooglePicker] = useState(false);
   const [previewImage, setPreviewImage] = useState<ApiPuzzleImage | null>(null);
 
   const load = useCallback(async (which: Tab) => {
@@ -143,9 +145,14 @@ export function LibraryPage() {
           {showUploader ? (
             <ImageUploader onUploaded={handleUploaded} />
           ) : (
-            <Button variant="primary" onClick={() => setShowUploader(true)}>
-              + 새 이미지 업로드
-            </Button>
+            <div className="upload-buttons">
+              <Button variant="primary" onClick={() => setShowUploader(true)}>
+                + 새 이미지 업로드
+              </Button>
+              <Button variant="outline" onClick={() => setShowGooglePicker(true)}>
+                📷 Google 포토에서 가져오기
+              </Button>
+            </div>
           )}
         </section>
       )}
@@ -176,6 +183,14 @@ export function LibraryPage() {
         image={previewImage}
         onClose={() => setPreviewImage(null)}
         onPlay={handlePlay}
+      />
+      <GooglePhotosPicker
+        open={showGooglePicker}
+        onClose={() => setShowGooglePicker(false)}
+        onImported={() => {
+          setShowGooglePicker(false);
+          load(tab);
+        }}
       />
     </div>
   );

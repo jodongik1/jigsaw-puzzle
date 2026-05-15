@@ -4,11 +4,16 @@
 
 ## 단계 상태
 
-- ✅ **1단계 MVP** — 솔로 플레이, 로컬 저장 (`docs/superpowers/specs/2026-05-14-puzzle-mvp-design.md`)
-- ✅ **2단계 인증 + 일일 랭킹** — Google OAuth, 익명 사용자, 일일 랭킹 (`docs/superpowers/specs/2026-05-15-puzzle-auth-ranking-design.md`)
-- ⬜ 3단계 어드민 패널
+- ✅ **1단계 MVP** — 솔로 플레이, 로컬 저장
+- ✅ **1.5단계 UX 보강** — 모바일/오토세이브/힌트/펜널티/팬줌/자유회전/클러스터링
+- ✅ **2단계 인증 + 일일 랭킹** — Google OAuth, 익명 사용자, 일일 랭킹
+- ✅ **3단계 어드민 + 라이브러리** — 어드민, 이미지 공유/좋아요, 이미지별 베스트
+- ✅ **3.5단계 큐레이션 + 검색** — 카테고리/해쉬태그/즐겨찾기/온보딩/홈 큐레이션
+- ✅ **Google Photos 연동** — Google 포토에서 사진 직접 가져오기
 - ⬜ 4단계 1:1 실시간 시합
 - ⬜ 5단계 도토리 + 결제 + 베팅 (법적 검토 필요)
+
+> 각 단계 디자인 문서는 `docs/superpowers/specs/`에 위치.
 
 ## 구조
 
@@ -65,6 +70,26 @@ cp .env.example .env
 ```
 
 Google 로그인을 쓰려면 [Google Cloud Console](https://console.cloud.google.com/apis/credentials)에서 OAuth 2.0 클라이언트 ID 생성 후 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` 설정. **비워두면 익명 모드만 동작한다.**
+
+#### Google Photos 가져오기 (선택 기능)
+
+라이브러리/어드민 업로드에서 "📷 Google 포토에서 가져오기" 기능을 사용하려면 추가 설정이 필요합니다:
+
+1. **루트 `.env` 파일 생성** (프론트엔드용):
+   ```bash
+   cp .env.example .env
+   # VITE_GOOGLE_CLIENT_ID=... 에 server/.env의 GOOGLE_CLIENT_ID와 동일한 값 입력
+   ```
+   (Vite는 `VITE_` prefix가 있는 환경변수만 브라우저에 노출합니다)
+
+2. **Google Cloud Console 추가 설정**:
+   - [API Library](https://console.cloud.google.com/apis/library) → **Photos Library API** 검색 → Enable
+   - [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent) → Scopes → "Add or remove scopes" → `https://www.googleapis.com/auth/photoslibrary.readonly` 추가
+   - 앱이 "Testing" 상태인 경우 OAuth consent screen → "Test users"에 본인 이메일 추가
+   - (선택) 외부 사용자용 운영 배포 시 Google 앱 검증(verification) 필요
+
+> ⚠️ 2026년 기준 Google이 `photoslibrary.readonly` 스코프를 새 미검증 앱에 점차 제한하고 있습니다.
+> 본인 또는 등록된 테스트 사용자만 사용 가능. 검증 거부 시 Google Photos Picker API로 마이그레이션 검토 필요.
 
 ### 3. DB 마이그레이션
 

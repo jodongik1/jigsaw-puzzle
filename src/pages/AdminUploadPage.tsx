@@ -5,6 +5,7 @@ import { Button } from '../components/common/Button';
 import { fetchCategories, uploadImage } from '../api/images';
 import type { ApiCategory, ApiPuzzleImage } from '../../shared/api-types';
 import { validateAndPrepareImage } from '../utils/image';
+import { GooglePhotosPicker } from '../components/library/GooglePhotosPicker';
 
 interface QueueItem {
   id: string;
@@ -26,6 +27,8 @@ export function AdminUploadPage() {
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [dragOver, setDragOver] = useState(false);
+  const [showGooglePicker, setShowGooglePicker] = useState(false);
+  const [recentImported, setRecentImported] = useState<ApiPuzzleImage[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -135,8 +138,23 @@ export function AdminUploadPage() {
           ← 어드민
         </Button>
         <h1>이미지 업로드</h1>
-        <div style={{ width: 64 }} />
+        <Button variant="outline" onClick={() => setShowGooglePicker(true)}>
+          📷 Google 포토에서 가져오기
+        </Button>
       </header>
+
+      {recentImported.length > 0 && (
+        <div className="recent-imported">
+          <strong>✓ Google 포토에서 {recentImported.length}장 가져옴</strong>
+          <button
+            className="link-btn"
+            onClick={() => navigate('/admin')}
+            type="button"
+          >
+            어드민에서 보기 →
+          </button>
+        </div>
+      )}
 
       <div
         className={`drop-zone ${dragOver ? 'drag-over' : ''}`}
@@ -229,6 +247,16 @@ export function AdminUploadPage() {
           </div>
         ))}
       </div>
+
+      <GooglePhotosPicker
+        open={showGooglePicker}
+        adminMode
+        onClose={() => setShowGooglePicker(false)}
+        onImported={(images) => {
+          setShowGooglePicker(false);
+          setRecentImported(images);
+        }}
+      />
     </div>
   );
 }
