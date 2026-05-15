@@ -23,6 +23,14 @@ export const users = pgTable('users', {
   lastSeenAt: timestamp('last_seen_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
 });
 
+export const imageCategories = pgTable('image_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  displayOrder: integer('display_order').notNull().default(0),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+});
+
 export const puzzleImages = pgTable(
   'puzzle_images',
   {
@@ -39,11 +47,17 @@ export const puzzleImages = pgTable(
     byteSize: integer('byte_size').notNull(),
     isShared: boolean('is_shared').notNull().default(false),
     isDeleted: boolean('is_deleted').notNull().default(false),
+    categoryId: uuid('category_id').references(() => imageCategories.id, { onDelete: 'set null' }),
+    hashtags: text('hashtags').array(),
+    isOfficial: boolean('is_official').notNull().default(false),
+    playCount: integer('play_count').notNull().default(0),
     createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
     uploaderIdx: index('puzzle_images_uploader_idx').on(t.uploaderId, t.createdAt),
     sharedIdx: index('puzzle_images_shared_idx').on(t.isShared, t.createdAt),
+    sharedPopularIdx: index('puzzle_images_popular_idx').on(t.isShared, t.playCount),
+    categoryIdx: index('puzzle_images_category_idx').on(t.categoryId),
   }),
 );
 
@@ -61,6 +75,23 @@ export const imageLikes = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.imageId, t.userId] }),
     byUserIdx: index('image_likes_by_user_idx').on(t.userId),
+  }),
+);
+
+export const imageFavorites = pgTable(
+  'image_favorites',
+  {
+    imageId: uuid('image_id')
+      .notNull()
+      .references(() => puzzleImages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.imageId, t.userId] }),
+    byUserIdx: index('image_favorites_by_user_idx').on(t.userId, t.createdAt),
   }),
 );
 
@@ -93,3 +124,6 @@ export type NewGameRow = typeof games.$inferInsert;
 export type PuzzleImageRow = typeof puzzleImages.$inferSelect;
 export type NewPuzzleImageRow = typeof puzzleImages.$inferInsert;
 export type ImageLikeRow = typeof imageLikes.$inferSelect;
+export type ImageFavoriteRow = typeof imageFavorites.$inferSelect;
+export type ImageCategoryRow = typeof imageCategories.$inferSelect;
+export type NewImageCategoryRow = typeof imageCategories.$inferInsert;

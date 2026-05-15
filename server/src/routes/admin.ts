@@ -76,7 +76,8 @@ router.get('/users', async (c) => {
 
 const imagesQuerySchema = z.object({
   status: z.enum(['all', 'shared', 'private', 'deleted']).default('all'),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  cursor: z.string().optional(),
 });
 
 router.get('/images', async (c) => {
@@ -84,23 +85,59 @@ router.get('/images', async (c) => {
   const parsed = imagesQuerySchema.safeParse({
     status: c.req.query('status') ?? undefined,
     limit: c.req.query('limit') ?? undefined,
+    cursor: c.req.query('cursor') ?? undefined,
   });
   if (!parsed.success) throw new HttpError(400, 'invalid query');
-  const { status, limit } = parsed.data;
-  const conditions = [];
-  if (status === 'shared') conditions.push(eq(schema.puzzleImages.isShared, true));
-  if (status === 'private') conditions.push(eq(schema.puzzleImages.isShared, false));
-  if (status === 'deleted') conditions.push(eq(schema.puzzleImages.isDeleted, true));
-  else conditions.push(eq(schema.puzzleImages.isDeleted, false));
+  const { status, limit, cursor } = parsed.data;
+  const conds: ReturnType<typeof sql>[] = [];
+  if (status === 'shared') conds.push(sql`is_shared = true`);
+  if (status === 'private') conds.push(sql`is_shared = false`);
+  if (status === 'deleted') conds.push(sql`is_deleted = true`);
+  else conds.push(sql`is_deleted = false`);
 
-  const rows = await db
-    .select()
-    .from(schema.puzzleImages)
-    .where(and(...conditions))
-    .orderBy(desc(schema.puzzleImages.createdAt))
-    .limit(limit);
+  // cursor: base64(created_at|id)
+  if (cursor) {
+    try {
+      const decoded = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+      if (decoded.length >= 2) {
+        const [createdAt, id] = decoded;
+        conds.push(sql`(created_at, id) < (${createdAt}::timestamptz, ${id}::uuid)`);
+      }
+    } catch {
+      // ignore bad cursor
+    }
+  }
 
-  const uploaderIds = Array.from(new Set(rows.map((r) => r.uploaderId)));
+  const whereSql = sql.join(conds, sql` AND `);
+  const result = await db.execute(sql`
+    SELECT * FROM puzzle_images
+    WHERE ${whereSql}
+    ORDER BY created_at DESC, id DESC
+    LIMIT ${limit + 1}
+  `);
+  type RawRow = {
+    id: string;
+    uploader_id: string;
+    sha256: string;
+    storage_path: string;
+    original_name: string | null;
+    content_type: string;
+    width: number;
+    height: number;
+    byte_size: number;
+    is_shared: boolean;
+    is_deleted: boolean;
+    category_id: string | null;
+    hashtags: string[] | null;
+    is_official: boolean;
+    play_count: number;
+    created_at: string | Date;
+  };
+  const raw = result.rows as unknown as RawRow[];
+  const hasMore = raw.length > limit;
+  const items = hasMore ? raw.slice(0, limit) : raw;
+
+  const uploaderIds = Array.from(new Set(items.map((r) => r.uploader_id)));
   const uploaders = uploaderIds.length
     ? await db
         .select({ id: schema.users.id, name: schema.users.displayName })
@@ -108,7 +145,7 @@ router.get('/images', async (c) => {
         .where(inArray(schema.users.id, uploaderIds))
     : [];
   const uMap = new Map(uploaders.map((u) => [u.id, u.name]));
-  const imageIds = rows.map((r) => r.id);
+  const imageIds = items.map((r) => r.id);
   const likeRows = imageIds.length
     ? await (async () => {
         const idList = sql.join(
@@ -127,23 +164,53 @@ router.get('/images', async (c) => {
     : [];
   const countMap = new Map(likeRows.map((r) => [r.image_id, Number(r.count)]));
 
-  const images: ApiPuzzleImage[] = rows.map((r) => ({
+  const categoryIds = Array.from(new Set(items.map((r) => r.category_id).filter((x): x is string => !!x)));
+  let cMap = new Map<string, { id: string; slug: string; name: string; displayOrder: number }>();
+  if (categoryIds.length > 0) {
+    const cats = await db
+      .select()
+      .from(schema.imageCategories)
+      .where(inArray(schema.imageCategories.id, categoryIds));
+    cMap = new Map(
+      cats.map((c2) => [
+        c2.id,
+        { id: c2.id, slug: c2.slug, name: c2.name, displayOrder: c2.displayOrder },
+      ]),
+    );
+  }
+
+  const images: ApiPuzzleImage[] = items.map((r) => ({
     id: r.id,
-    uploaderId: r.uploaderId,
-    uploaderName: uMap.get(r.uploaderId) ?? '???',
-    originalName: r.originalName,
-    contentType: r.contentType,
+    uploaderId: r.uploader_id,
+    uploaderName: uMap.get(r.uploader_id) ?? '???',
+    originalName: r.original_name,
+    contentType: r.content_type,
     width: r.width,
     height: r.height,
-    byteSize: r.byteSize,
-    isShared: r.isShared,
-    isMine: r.uploaderId === admin.id,
+    byteSize: r.byte_size,
+    isShared: r.is_shared,
+    isMine: r.uploader_id === admin.id,
     likeCount: countMap.get(r.id) ?? 0,
-    isLikedByMe: false, // admin view에선 스킵
-    createdAt: r.createdAt.toISOString(),
+    isLikedByMe: false,
+    isFavoritedByMe: false,
+    category: r.category_id ? cMap.get(r.category_id) ?? null : null,
+    hashtags: r.hashtags ?? [],
+    isOfficial: r.is_official,
+    playCount: Number(r.play_count),
+    createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : new Date(r.created_at).toISOString(),
     url: `/api/v1/images/${r.id}/file`,
   }));
-  const response: ApiImageListResponse = { total: images.length, images };
+  let nextCursor: string | null = null;
+  if (hasMore && items.length > 0) {
+    const last = items[items.length - 1]!;
+    const createdAtIso = last.created_at instanceof Date ? last.created_at.toISOString() : new Date(last.created_at).toISOString();
+    nextCursor = Buffer.from(`${createdAtIso}|${last.id}`).toString('base64url');
+  }
+  const response: ApiImageListResponse = {
+    total: images.length,
+    images,
+    nextCursor,
+  };
   return c.json(response);
 });
 

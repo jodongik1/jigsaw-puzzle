@@ -6,6 +6,8 @@ import { ResultPage } from './pages/ResultPage';
 import { RankingsPage } from './pages/RankingsPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { AdminPage } from './pages/AdminPage';
+import { AdminUploadPage } from './pages/AdminUploadPage';
+import { SearchPage } from './pages/SearchPage';
 import { MyRecordsPage } from './pages/MyRecordsPage';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -20,6 +22,8 @@ export default function App() {
         <Route path="/rankings" element={<RankingsPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin/upload" element={<AdminUploadPage />} />
+        <Route path="/search" element={<SearchPage />} />
         <Route path="/me/records" element={<MyRecordsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -22,6 +22,13 @@ export interface ApiGame {
   imageId: string | null;
 }
 
+export interface ApiCategory {
+  id: string;
+  slug: string;
+  name: string;
+  displayOrder: number;
+}
+
 export interface ApiPuzzleImage {
   id: string;
   uploaderId: string;
@@ -35,14 +42,33 @@ export interface ApiPuzzleImage {
   isMine: boolean;
   likeCount: number;
   isLikedByMe: boolean;
+  isFavoritedByMe: boolean;
+  category: ApiCategory | null;
+  hashtags: string[];
+  isOfficial: boolean;
+  playCount: number;
   createdAt: string;
   /** 이미지 바이트 URL — 같은 origin 가정, 인증 쿠키 포함 시 동작 */
   url: string;
 }
 
+export interface ApiImageSearchResponse {
+  items: ApiPuzzleImage[];
+  nextCursor: string | null;
+}
+
+export interface ApiImageFavoriteResponse {
+  favorited: boolean;
+}
+
+export interface ApiCategoriesResponse {
+  categories: ApiCategory[];
+}
+
 export interface ApiImageListResponse {
   total: number;
   images: ApiPuzzleImage[];
+  nextCursor?: string | null;
 }
 
 export interface ApiImageLikeResponse {

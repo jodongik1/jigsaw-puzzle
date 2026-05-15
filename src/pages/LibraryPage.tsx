@@ -2,12 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ApiPuzzleImage } from '../../shared/api-types';
 import { ImageCard } from '../components/library/ImageCard';
+import { ImageUploader } from '../components/upload/ImageUploader';
+import { ImagePreviewModal } from '../components/library/ImagePreviewModal';
 import { Button } from '../components/common/Button';
-import { deleteImage, fetchMyImages, fetchSharedImages, patchImageShared } from '../api/images';
+import {
+  deleteImage,
+  fetchMyFavorites,
+  fetchMyImages,
+  fetchSharedImages,
+  patchImageShared,
+} from '../api/images';
 import { useGameContext } from '../contexts/GameContext';
 import { loadImage } from '../utils/image';
 
-type Tab = 'mine' | 'shared';
+type Tab = 'mine' | 'favorites' | 'shared';
 
 export function LibraryPage() {
   const navigate = useNavigate();
@@ -16,13 +24,19 @@ export function LibraryPage() {
   const [images, setImages] = useState<ApiPuzzleImage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<'recent' | 'likes'>('recent');
+  const [showUploader, setShowUploader] = useState(false);
+  const [previewImage, setPreviewImage] = useState<ApiPuzzleImage | null>(null);
 
-  const load = useCallback(async (which: Tab, sortBy: 'recent' | 'likes') => {
+  const load = useCallback(async (which: Tab) => {
     setLoading(true);
     setError(null);
     try {
-      const r = which === 'mine' ? await fetchMyImages() : await fetchSharedImages(sortBy);
+      const r =
+        which === 'mine'
+          ? await fetchMyImages()
+          : which === 'favorites'
+            ? await fetchMyFavorites()
+            : await fetchSharedImages();
       setImages(r.images);
     } catch (err) {
       console.error(err);
@@ -33,13 +47,11 @@ export function LibraryPage() {
   }, []);
 
   useEffect(() => {
-    load(tab, sort);
-  }, [tab, sort, load]);
+    load(tab);
+  }, [tab, load]);
 
-  const handleSelect = useCallback(
+  const handlePlay = useCallback(
     async (image: ApiPuzzleImage) => {
-      // 이미지 url에서 dataURL 생성 (Konva는 HTMLImageElement를 받으므로 URL 자체로 충분하지만,
-      // 자동저장이 dataURL을 기대하므로 변환)
       try {
         const img = await loadImage(image.url);
         const canvas = document.createElement('canvas');
@@ -65,12 +77,12 @@ export function LibraryPage() {
     async (image: ApiPuzzleImage) => {
       try {
         await patchImageShared(image.id, !image.isShared);
-        await load(tab, sort);
+        await load(tab);
       } catch (err) {
         setError(err instanceof Error ? err.message : '변경 실패');
       }
     },
-    [tab, sort, load],
+    [tab, load],
   );
 
   const handleDelete = useCallback(
@@ -78,13 +90,18 @@ export function LibraryPage() {
       if (!window.confirm('이 이미지를 삭제하시겠어요? (이미 한 게임 기록은 남아있습니다)')) return;
       try {
         await deleteImage(image.id);
-        await load(tab, sort);
+        await load(tab);
       } catch (err) {
         setError(err instanceof Error ? err.message : '삭제 실패');
       }
     },
-    [tab, sort, load],
+    [tab, load],
   );
+
+  const handleUploaded = useCallback(() => {
+    setShowUploader(false);
+    load(tab);
+  }, [tab, load]);
 
   return (
     <div className="page library-page">
@@ -93,11 +110,24 @@ export function LibraryPage() {
           ← 홈
         </Button>
         <h1>이미지 라이브러리</h1>
-        <div style={{ width: 64 }} />
+        <Button variant="ghost" onClick={() => navigate('/search')}>
+          전체 검색 →
+        </Button>
       </header>
       <div className="library-tabs">
-        <button className={`tab ${tab === 'mine' ? 'active' : ''}`} onClick={() => setTab('mine')} type="button">
+        <button
+          className={`tab ${tab === 'mine' ? 'active' : ''}`}
+          onClick={() => setTab('mine')}
+          type="button"
+        >
           내 이미지
+        </button>
+        <button
+          className={`tab ${tab === 'favorites' ? 'active' : ''}`}
+          onClick={() => setTab('favorites')}
+          type="button"
+        >
+          ★ 즐겨찾기
         </button>
         <button
           className={`tab ${tab === 'shared' ? 'active' : ''}`}
@@ -107,31 +137,28 @@ export function LibraryPage() {
           공유 이미지
         </button>
       </div>
-      {tab === 'shared' && (
-        <div className="library-sort">
-          <button
-            className={`chip ${sort === 'recent' ? 'active' : ''}`}
-            onClick={() => setSort('recent')}
-            type="button"
-          >
-            최신순
-          </button>
-          <button
-            className={`chip ${sort === 'likes' ? 'active' : ''}`}
-            onClick={() => setSort('likes')}
-            type="button"
-          >
-            좋아요순
-          </button>
-        </div>
+
+      {tab === 'mine' && (
+        <section className="library-upload-section">
+          {showUploader ? (
+            <ImageUploader onUploaded={handleUploaded} />
+          ) : (
+            <Button variant="primary" onClick={() => setShowUploader(true)}>
+              + 새 이미지 업로드
+            </Button>
+          )}
+        </section>
       )}
+
       {loading && <p className="status-msg">불러오는 중…</p>}
       {error && <p className="error-msg">{error}</p>}
       {!loading && images.length === 0 && (
         <p className="status-msg">
           {tab === 'mine'
-            ? '아직 등록한 이미지가 없어요. 홈에서 첫 이미지를 올려보세요.'
-            : '아직 공유된 이미지가 없어요.'}
+            ? '아직 등록한 이미지가 없어요. 위에서 첫 이미지를 올려보세요.'
+            : tab === 'favorites'
+              ? '아직 즐겨찾기한 이미지가 없어요. 검색에서 마음에 드는 이미지에 ★을 눌러보세요.'
+              : '아직 공유된 이미지가 없어요.'}
         </p>
       )}
       <div className="image-grid">
@@ -139,12 +166,17 @@ export function LibraryPage() {
           <ImageCard
             key={img.id}
             image={img}
-            onSelect={handleSelect}
+            onSelect={(i) => setPreviewImage(i)}
             onToggleShare={img.isMine ? handleToggleShare : undefined}
             onDelete={img.isMine ? handleDelete : undefined}
           />
         ))}
       </div>
+      <ImagePreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+        onPlay={handlePlay}
+      />
     </div>
   );
 }

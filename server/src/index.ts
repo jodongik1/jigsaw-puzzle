@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { env } from './env.js';
 import { db } from './db/client.js';
 import { promoteConfiguredAdmins, scheduleCleanup } from './lib/cleanup.js';
+import { seedDefaultCategories } from './lib/seed.js';
 
 const app = createApp();
 const cleanup = scheduleCleanup(db);
@@ -15,6 +16,15 @@ promoteConfiguredAdmins(db)
     }
   })
   .catch((err) => console.error('admin 승격 실패:', err));
+
+// 기본 카테고리 시드 (한 번만 채워짐)
+seedDefaultCategories(db)
+  .then(({ seeded }) => {
+    if (seeded > 0) {
+      console.log(`🌱 기본 카테고리 ${seeded}개 시드`);
+    }
+  })
+  .catch((err) => console.error('카테고리 시드 실패:', err));
 
 const server = serve(
   {

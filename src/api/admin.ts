@@ -17,10 +17,18 @@ export function fetchAdminUsers(q?: string): Promise<ApiAdminUsersResponse> {
   return apiFetch<ApiAdminUsersResponse>(`/admin/users${qs ? `?${qs}` : ''}`);
 }
 
-export function fetchAdminImages(
-  status: 'all' | 'shared' | 'private' | 'deleted' = 'all',
-): Promise<ApiImageListResponse> {
-  return apiFetch<ApiImageListResponse>(`/admin/images?status=${status}`);
+export interface AdminImagesParams {
+  status?: 'all' | 'shared' | 'private' | 'deleted';
+  cursor?: string;
+  limit?: number;
+}
+
+export function fetchAdminImages(params: AdminImagesParams = {}): Promise<ApiImageListResponse> {
+  const search = new URLSearchParams();
+  if (params.status) search.set('status', params.status);
+  if (params.cursor) search.set('cursor', params.cursor);
+  if (params.limit) search.set('limit', String(params.limit));
+  return apiFetch<ApiImageListResponse>(`/admin/images?${search.toString()}`);
 }
 
 export function adminPatchImage(

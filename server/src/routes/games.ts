@@ -67,6 +67,14 @@ router.post('/', async (c) => {
     .returning();
   const game = inserted[0]!;
 
+  // play_count 증가 — 이미지가 있으면
+  if (imageId) {
+    await db
+      .update(schema.puzzleImages)
+      .set({ playCount: sql`${schema.puzzleImages.playCount} + 1` })
+      .where(eq(schema.puzzleImages.id, imageId));
+  }
+
   // 오늘 같은 피스수에서 내 베스트 + 순위 계산
   // 베스트: 같은 사용자의 오늘 게임 중 최대 score, 동률이면 최소 elapsedMs
   const myBestRow = await db

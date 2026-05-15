@@ -30,7 +30,9 @@ export async function createTestDb(): Promise<TestDbHandle> {
     client,
     async reset() {
       // 모든 테이블 truncate (cascade)
-      await client.query('TRUNCATE TABLE games, users RESTART IDENTITY CASCADE');
+      await client.query(
+        'TRUNCATE TABLE games, image_likes, image_favorites, puzzle_images, image_categories, users RESTART IDENTITY CASCADE',
+      );
     },
     async destroy() {
       await client.close();
