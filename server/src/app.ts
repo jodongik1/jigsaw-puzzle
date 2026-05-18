@@ -12,6 +12,7 @@ import imageRoutes from './routes/images.js';
 import adminRoutes from './routes/admin.js';
 import categoryRoutes from './routes/categories.js';
 import googlePhotosRoutes from './routes/google-photos.js';
+import discoverRoutes from './routes/discover.js';
 import type { ApiError } from '../../shared/api-types.js';
 
 export function createApp(): Hono {
@@ -41,6 +42,8 @@ export function createApp(): Hono {
   app.route('/api/v1/admin/categories', categoryRoutes);
   app.route('/api/v1/categories', categoryRoutes);
   app.route('/api/v1/images/import-google-photos', googlePhotosRoutes);
+  app.route('/api/v1/users', discoverRoutes);  // /users/discover
+  app.route('/api/v1/me', discoverRoutes);     // /me/location, /me/matches
 
   app.notFound((c) => {
     const body: ApiError = { error: 'not found' };

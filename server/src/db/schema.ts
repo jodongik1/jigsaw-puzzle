@@ -8,7 +8,17 @@ import {
   boolean,
   index,
   primaryKey,
+  bigint,
+  real,
 } from 'drizzle-orm/pg-core';
+
+export type MatchStatus =
+  | 'pending'
+  | 'rejected'
+  | 'expired'
+  | 'active'
+  | 'completed'
+  | 'abandoned';
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -19,6 +29,10 @@ export const users = pgTable('users', {
   isAnonymous: boolean('is_anonymous').notNull().default(false),
   isAdmin: boolean('is_admin').notNull().default(false),
   deviceId: text('device_id'),
+  lastLat: real('last_lat'),
+  lastLng: real('last_lng'),
+  locationVisible: boolean('location_visible').notNull().default(false),
+  locationUpdatedAt: timestamp('location_updated_at', { mode: 'date', withTimezone: true }),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp('last_seen_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
 });
@@ -117,6 +131,38 @@ export const games = pgTable(
   }),
 );
 
+export const matches = pgTable(
+  'matches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requesterId: uuid('requester_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    opponentId: uuid('opponent_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    imageId: uuid('image_id')
+      .notNull()
+      .references(() => puzzleImages.id, { onDelete: 'cascade' }),
+    pieceCount: integer('piece_count').notNull(),
+    seed: bigint('seed', { mode: 'number' }).notNull(),
+    status: text('status').$type<MatchStatus>().notNull().default('pending'),
+    createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { mode: 'date', withTimezone: true }),
+    endedAt: timestamp('ended_at', { mode: 'date', withTimezone: true }),
+    winnerUserId: uuid('winner_user_id').references(() => users.id, { onDelete: 'set null' }),
+    requesterElapsedMs: integer('requester_elapsed_ms'),
+    opponentElapsedMs: integer('opponent_elapsed_ms'),
+    requesterScore: integer('requester_score'),
+    opponentScore: integer('opponent_score'),
+  },
+  (t) => ({
+    requesterIdx: index('matches_requester_idx').on(t.requesterId, t.createdAt),
+    opponentIdx: index('matches_opponent_idx').on(t.opponentId, t.createdAt),
+    statusIdx: index('matches_status_idx').on(t.status, t.createdAt),
+  }),
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type GameRow = typeof games.$inferSelect;
@@ -127,3 +173,5 @@ export type ImageLikeRow = typeof imageLikes.$inferSelect;
 export type ImageFavoriteRow = typeof imageFavorites.$inferSelect;
 export type ImageCategoryRow = typeof imageCategories.$inferSelect;
 export type NewImageCategoryRow = typeof imageCategories.$inferInsert;
+export type MatchRow = typeof matches.$inferSelect;
+export type NewMatchRow = typeof matches.$inferInsert;

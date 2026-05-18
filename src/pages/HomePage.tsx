@@ -79,6 +79,9 @@ export function HomePage() {
           <button className="btn btn-ghost" onClick={() => navigate('/rankings')} type="button">
             오늘의 랭킹
           </button>
+          <button className="btn btn-ghost" onClick={() => navigate('/match')} type="button">
+            ⚔️ 매치
+          </button>
           <button className="btn btn-ghost" onClick={() => navigate('/me/records')} type="button">
             내 기록
           </button>

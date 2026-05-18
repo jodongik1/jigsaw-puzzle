@@ -9,6 +9,9 @@ import { AdminPage } from './pages/AdminPage';
 import { AdminUploadPage } from './pages/AdminUploadPage';
 import { SearchPage } from './pages/SearchPage';
 import { MyRecordsPage } from './pages/MyRecordsPage';
+import { MatchDiscoverPage } from './pages/MatchDiscoverPage';
+import { MatchPlayPage } from './pages/MatchPlayPage';
+import { IncomingInviteToast } from './components/match/IncomingInviteToast';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 export default function App() {
@@ -25,8 +28,11 @@ export default function App() {
         <Route path="/admin/upload" element={<AdminUploadPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/me/records" element={<MyRecordsPage />} />
+        <Route path="/match" element={<MatchDiscoverPage />} />
+        <Route path="/match/play/:matchId" element={<MatchPlayPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <IncomingInviteToast />
     </ErrorBoundary>
   );
 }

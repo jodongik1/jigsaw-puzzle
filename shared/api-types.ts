@@ -182,3 +182,101 @@ export interface ApiError {
 
 export const PIECE_COUNT_PRESETS = [12, 30, 60, 100] as const;
 export type PieceCountPreset = (typeof PIECE_COUNT_PRESETS)[number];
+
+/* ===== Phase 4: Matches ===== */
+
+export type MatchStatus =
+  | 'pending'
+  | 'rejected'
+  | 'expired'
+  | 'active'
+  | 'completed'
+  | 'abandoned';
+
+export interface ApiDiscoveredUser {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isAnonymous: boolean;
+  isOnline: boolean;
+  lastSeenAt: string;
+  topScoreToday?: number;
+  distanceKm?: number;
+}
+
+export interface ApiDiscoverResponse {
+  users: ApiDiscoveredUser[];
+}
+
+export interface ApiMatchSummary {
+  id: string;
+  requester: { id: string; displayName: string };
+  opponent: { id: string; displayName: string };
+  image: { id: string; url: string; originalName: string | null } | null;
+  pieceCount: number;
+  status: MatchStatus;
+  winnerUserId: string | null;
+  requesterElapsedMs: number | null;
+  opponentElapsedMs: number | null;
+  requesterScore: number | null;
+  opponentScore: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
+export interface ApiMyMatchesResponse {
+  matches: ApiMatchSummary[];
+  nextCursor: string | null;
+}
+
+export interface ApiLocationRequest {
+  lat: number;
+  lng: number;
+  visible: boolean;
+}
+
+/* ===== WebSocket Messages (양방향 공유 타입) ===== */
+
+export type WsClientMessage =
+  | { type: 'invite'; toUserId: string; imageId: string; pieceCount: PieceCountPreset }
+  | { type: 'accept'; matchId: string }
+  | { type: 'reject'; matchId: string }
+  | { type: 'progress'; matchId: string; lockedCount: number; elapsedMs: number }
+  | { type: 'complete'; matchId: string; elapsedMs: number; penaltyMs: number; hintUsed: boolean }
+  | { type: 'abandon'; matchId: string };
+
+export type WsServerMessage =
+  | { type: 'hello'; user: ApiUser }
+  | {
+      type: 'invite-received';
+      matchId: string;
+      from: ApiUser;
+      imageId: string;
+      pieceCount: PieceCountPreset;
+      expiresAt: string;
+    }
+  | { type: 'invite-sent'; matchId: string; expiresAt: string }
+  | { type: 'invite-result'; matchId: string; accepted: boolean; reason?: 'rejected' | 'expired' | 'opponent_offline' }
+  | {
+      type: 'match-start';
+      matchId: string;
+      imageId: string;
+      imageUrl: string;
+      pieceCount: PieceCountPreset;
+      seed: number;
+      opponent: ApiUser;
+      isRequester: boolean;
+    }
+  | { type: 'opponent-progress'; matchId: string; lockedCount: number; elapsedMs: number }
+  | {
+      type: 'match-end';
+      matchId: string;
+      winnerUserId: string | null;
+      meElapsedMs: number | null;
+      opponentElapsedMs: number | null;
+      meScore: number | null;
+      opponentScore: number | null;
+      reason: 'completed' | 'abandoned' | 'expired';
+    }
+  | { type: 'error'; code: string; message: string };

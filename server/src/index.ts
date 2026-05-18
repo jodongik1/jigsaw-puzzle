@@ -4,6 +4,7 @@ import { env } from './env.js';
 import { db } from './db/client.js';
 import { promoteConfiguredAdmins, scheduleCleanup } from './lib/cleanup.js';
 import { seedDefaultCategories } from './lib/seed.js';
+import { attachWebSocketServer } from './ws/server.js';
 
 const app = createApp();
 const cleanup = scheduleCleanup(db);
@@ -36,7 +37,10 @@ const server = serve(
     console.log(`   NODE_ENV=${env.NODE_ENV}`);
     console.log(`   WEB_BASE_URL=${env.WEB_BASE_URL}`);
   },
-);
+) as unknown as import('node:http').Server;
+
+// WebSocket 서버 — 같은 HTTP 서버에 upgrade 핸들러 attach
+attachWebSocketServer(server);
 
 function shutdown() {
   console.log('shutting down...');
